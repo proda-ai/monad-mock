@@ -115,7 +115,7 @@ makeAction actionNameStr classTs = do
     methods <- traverse (classMethods . snd) classInfos
     actionCons <- concat <$> traverse (methodsToConstructors actionTypeCon actionTypeParam) classInfos
 
-    let actionDec = DataD' [] actionName [PlainTV actionParamName ()] actionCons
+    let actionDec = DataD' [] actionName [plainDataTV actionParamName] actionCons
         mkStandaloneDec derivT = standaloneDeriveD' [] (derivT `AppT` (actionTypeCon `AppT` VarT actionParamName))
         standaloneDecs = [mkStandaloneDec (ConT ''Eq), mkStandaloneDec (ConT ''Show)]
     actionInstanceDec <- deriveAction' actionTypeCon actionCons
@@ -481,7 +481,19 @@ classTypeArgs other = fail $ "classTypeArgs: internal error; expected a class ty
 | without writing CPP everywhere and ending up with a small mess.              |
 |------------------------------------------------------------------------------}
 
-pattern DataD' :: Cxt -> Name -> [TyVarBndr ()] -> [Con] -> Dec
+#if MIN_VERSION_template_haskell(2,21,0)
+type DataTyVarBndr = TyVarBndr BndrVis
+
+plainDataTV :: Name -> DataTyVarBndr
+plainDataTV name = PlainTV name BndrReq
+#else
+type DataTyVarBndr = TyVarBndr ()
+
+plainDataTV :: Name -> DataTyVarBndr
+plainDataTV name = PlainTV name ()
+#endif
+
+pattern DataD' :: Cxt -> Name -> [DataTyVarBndr] -> [Con] -> Dec
 #if MIN_VERSION_template_haskell(2,11,0)
 pattern DataD' a b c d = DataD a b c Nothing d []
 #else
